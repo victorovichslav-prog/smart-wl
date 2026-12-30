@@ -1,0 +1,44 @@
+name: Hunt VLESS Whitelist Nodes
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smart-wl-hunt
+  cancel-in-progress: false
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run build_smart_json.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 build_smart_json.py
+
+      - name: Commit and push updated configs
+        run: |
+          if git diff --quiet -- smart-neton.json sub-wl.txt; then
+            echo "No changes in smart-neton.json or sub-wl.txt"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add smart-neton.json sub-wl.txt
+          git commit -m "chore: auto-update smart-neton.json and sub-wl.txt ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push
